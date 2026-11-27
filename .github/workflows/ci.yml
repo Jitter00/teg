@@ -1,16 +1,16 @@
 # Pull requests to main: PR title, lint and test, then a single ci-ok gate.
-# Pushes to other branches get lint and test too, so feedback comes before a PR is opened.
+# Runs on pull requests only (every push to a PR branch triggers it). A separate push trigger
+# would run everything twice and report a second, skipped ci-ok, which GitHub would count
+# as passing. For early feedback, open a draft PR.
 name: ci
 
 on:
   pull_request:
     branches: [main]
     types: [opened, edited, synchronize, reopened]
-  push:
-    branches-ignore: [main, "release-please--**"]
 
 concurrency:
-  group: ci-${{ github.event.pull_request.number || github.ref }}
+  group: ci-${{ github.event.pull_request.number }}
   cancel-in-progress: true
 
 permissions:
@@ -19,7 +19,6 @@ permissions:
 jobs:
   pr-title:
     name: semantic PR title
-    if: github.event_name == 'pull_request'
     runs-on: ubuntu-24.04
     permissions:
       pull-requests: read
@@ -76,7 +75,7 @@ jobs:
   # any dependency that did not succeed.
   ci-ok:
     name: ci-ok
-    if: always() && github.event_name == 'pull_request'
+    if: always()
     needs: [pr-title, lint, test]
     runs-on: ubuntu-24.04
     steps:
