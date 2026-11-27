@@ -18,17 +18,23 @@ uv tool install git+https://github.com/Jitter00/teg@vX.Y.Z
 # or: pipx install git+https://github.com/Jitter00/teg@vX.Y.Z
 ```
 
-For development, from a clone:
+Either command puts `teg` in `~/.local/bin`, which is on your `PATH`.
+
+From a clone, for development:
 
 ```bash
-uv sync            # creates .venv with teg (editable) and the dev tools
-uv run teg --help
+uv tool install --editable .   # `teg` on your PATH; code changes take effect immediately
+uv sync                        # .venv with teg and the dev tools, for `uv run pytest` etc.
 ```
 
-Optional: symlink `teg` into `/usr/bin` (requires sudo), e.g. so `sudo teg` finds it:
+### Running with sudo
+
+`create_vm` and `remove_vm` write to `/var/lib/libvirt/images/`, which is owned by root, so they
+need sudo (the other commands only need membership of the `libvirt` group). `sudo` searches only
+its own `secure_path`, not `~/.local/bin`, so pass the full path:
 
 ```bash
-uv run python setup_symlink.py
+sudo "$(command -v teg)" create_vm srx1 --device-type srx
 ```
 
 ## Base images
@@ -81,7 +87,7 @@ Specs: 2 GB RAM, 1 vCPU, e1000 NICs.
 Place the Ubuntu 24.04 cloud image as `default_ubuntu24.qcow2` in `/var/lib/libvirt/images/`, then:
 
 ```bash
-sudo teg create_vm ubuntu24-1 --device-type ubuntu24
+sudo "$(command -v teg)" create_vm ubuntu24-1 --device-type ubuntu24
 ```
 
 Under sudo, the VM user and SSH key still come from the invoking user (`$SUDO_USER`), not root.
@@ -131,7 +137,7 @@ The `default` libvirt network is always attached.
 teg start_vm srx1 vmx1
 teg stop_vm srx1          # stop specific VMs
 teg stop_vm               # stop all running VMs
-sudo teg remove_vm srx1   # stop, undefine, delete <name>.qcow2 and <name>-seed.iso
+sudo "$(command -v teg)" remove_vm srx1   # stop, undefine, delete <name>.qcow2 and <name>-seed.iso
 ```
 
 `remove_vm` lists the files it will delete and asks for confirmation (`-y` skips the prompt).
