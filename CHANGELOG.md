@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.2](https://github.com/Jitter00/teg/compare/v0.1.1...v0.1.2) (2026-11-27)
+
+
+### Bug fixes
+
+* validate VM and network names ([#7](https://github.com/Jitter00/teg/issues/7)) ([163b4f2](https://github.com/Jitter00/teg/commit/163b4f2988df15b9304ae4ae200a781a6e2f2cf8))
+
 ## [0.1.1](https://github.com/Jitter00/teg/compare/v0.1.0...v0.1.1) (2026-11-27)
 
 
