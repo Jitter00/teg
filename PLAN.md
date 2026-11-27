@@ -58,10 +58,13 @@ Until the storage-pool refactor, `create_vm` and `remove_vm` need `sudo "$(comma
    `ci-ok` gate, release-please (Release PR, tag + GitHub Release, no PyPI), Dependabot.
    Next tests: libvirt's `test:///default` driver for integration tests (needs the libvirt URI to
    be configurable instead of the hardcoded `qemu:///system`).
-2. **Input validation** (also fixes an existing bug):
-   - VM names: `^[a-zA-Z0-9][a-zA-Z0-9_-]{0,62}$`. Today `vm_name` goes unchecked into file paths
-     (path traversal under `sudo teg`) and into cloud-init YAML (injection).
-   - Network names: allow only `default` and `p2p_*`, so a lab VM can't be put on a host bridge.
+2. ~~Input validation~~ (`teg/validation.py`):
+   - VM names for `create_vm` are DNS labels (they become the hostname): fixes path traversal
+     into the root-written disk path and injection into cloud-init YAML.
+   - Networks: only `default` and `p2p_<n>` (`create_vm`, `update_networks`).
+   - cloud-init username and SSH key: one well-formed line each.
+   - `start_vm`/`stop_vm`/`list_networks`/`remove_vm` stay permissive: they only look names up in
+     libvirt, and `remove_vm` already deletes only files directly inside the images directory.
 3. **Storage-pool refactor**, so no sudo is needed. `/var/lib/libvirt/images` is already libvirt's
    `default` pool:
    - Disks: `pool.createXML()` with a `<backingStore>` instead of `qemu-img create`.
@@ -101,7 +104,7 @@ Use MCP tool annotations (`readOnlyHint`, `destructiveHint`). Errors should be u
 - Hooks are guardrails, not a boundary: Bash, `virsh` and the editable install can get around them.
   Real isolation means running Claude Code in a sandbox VM (nested virtualization works on this host:
   `kvm_intel` nested=Y, and `install_vm` already uses `host-passthrough`).
-- Never set up passwordless sudo for `teg`: `/usr/bin/teg` is an editable install from this repo.
+- Never set up passwordless sudo for `teg`: `~/.local/bin/teg` is an editable install from this repo.
 
 ## Prior art (checked 2026-11-27)
 

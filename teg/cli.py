@@ -6,6 +6,7 @@ from importlib.metadata import version
 import argcomplete
 
 from teg.network import create_p2p_network
+from teg.validation import argparse_type, validate_network_name, validate_vm_name
 from teg.vm import (
     DEVICE_SPECS,
     create_vm,
@@ -61,11 +62,18 @@ def main():
 
     # Create VM command
     create_parser = subparsers.add_parser("create_vm", help="Create a new VM from a base image")
-    create_parser.add_argument("vm_name", help="Name for the new VM")
+    create_parser.add_argument(
+        "vm_name", type=argparse_type(validate_vm_name), help="Name for the new VM (letters, digits, hyphens)"
+    )
     create_parser.add_argument(
         "--device-type", choices=sorted(DEVICE_SPECS), help="Type of device to create (determines base image)"
     )
-    create_parser.add_argument("--networks", nargs="+", help="Network bridges to connect to the VM")
+    create_parser.add_argument(
+        "--networks",
+        nargs="+",
+        type=argparse_type(validate_network_name),
+        help="p2p networks to connect to the VM (default is always attached)",
+    )
     create_parser.add_argument(
         "--ssh-key",
         help="SSH public key to inject via cloud-init (cloud-init device types only; "
@@ -83,6 +91,7 @@ def main():
     update_networks_parser.add_argument(
         "--networks",
         nargs="+",
+        type=argparse_type(validate_network_name),
         help="List of networks to connect to the VM (default network will always be present)",
     )
 

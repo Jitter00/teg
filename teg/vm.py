@@ -11,6 +11,12 @@ from lxml import etree
 from lxml.builder import E
 
 from teg.network import qemu_connect
+from teg.validation import (
+    validate_network_name,
+    validate_ssh_public_key,
+    validate_username,
+    validate_vm_name,
+)
 
 # Replace a single default image path with a dictionary mapping device types to their images
 DEFAULT_IMAGES = {
@@ -115,6 +121,15 @@ def create_cloud_init_seed(vm_name, ssh_key, username=None, user_data_path=None)
 
     Returns the path of the ISO, or None on failure.
     """
+    username = username or invoking_user()[0]
+    try:
+        validate_vm_name(vm_name)
+        validate_username(username)
+        validate_ssh_public_key(ssh_key)
+    except ValueError as e:
+        print(e, file=sys.stderr)
+        return None
+
     template_path = user_data_path or CLOUD_INIT_TEMPLATE
     if not os.path.isfile(template_path):
         print(f"cloud-init user-data file {template_path} does not exist.", file=sys.stderr)
@@ -123,7 +138,7 @@ def create_cloud_init_seed(vm_name, ssh_key, username=None, user_data_path=None)
     with open(template_path) as f:
         user_data = Template(f.read()).safe_substitute(
             hostname=vm_name,
-            username=username or invoking_user()[0],
+            username=username,
             ssh_key=ssh_key,
         )
     meta_data = f"instance-id: {vm_name}\nlocal-hostname: {vm_name}\n"
@@ -283,6 +298,17 @@ def start_vm(*vm_names):
 
 
 def create_vm(vm_name, device_type="srx", network_bridges=None, ssh_key_path=None, user_data_path=None):
+    # The name ends up in a file path written as root and in cloud-init YAML: check it first.
+    if isinstance(network_bridges, str):
+        network_bridges = [network_bridges]
+    try:
+        validate_vm_name(vm_name)
+        for net in network_bridges or []:
+            validate_network_name(net)
+    except ValueError as e:
+        print(e, file=sys.stderr)
+        return False
+
     base_image_path = get_image_path(device_type)
     snapshot_path = f"/var/lib/libvirt/images/{vm_name}.qcow2"
     specs = DEVICE_SPECS.get(device_type, DEVICE_SPECS["srx"])
@@ -363,6 +389,13 @@ def update_networks(vm_name, networks):
     Returns:
         bool: True if successful, False otherwise
     """
+    try:
+        for net in networks or []:
+            validate_network_name(net)
+    except ValueError as e:
+        print(e, file=sys.stderr)
+        return False
+
     conn = qemu_connect()
 
     try:

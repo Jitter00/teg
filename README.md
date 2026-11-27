@@ -52,6 +52,10 @@ Obtain Juniper/FortiOS images from the vendor; place qcow2 files on the host bef
 
 ## Creating VMs
 
+VM names must be valid hostnames: 1-63 letters, digits and hyphens, starting and ending with a
+letter or digit (for example `vsrx1`, `ubuntu24-1`). The name becomes the guest's hostname and
+part of its disk file name. VMs can only be attached to `default` and teg's `p2p_<n>` networks.
+
 ### Juniper vSRX
 
 Place `default_srx.qcow2` in `/var/lib/libvirt/images/`, then:
