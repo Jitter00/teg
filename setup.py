@@ -16,6 +16,7 @@ setup(
         ],
     },
     description="A tool for managing VMs and networks",
+    license="MIT",
     keywords="virtualization, libvirt, qemu",
     python_requires=">=3.6",
 )

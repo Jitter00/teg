@@ -141,3 +141,7 @@ teg update_networks <name> [--networks NET ...]
 ## Development
 
 See [TODO.md](TODO.md) for planned work and open questions.
+
+## License
+
+MIT, see [LICENSE](LICENSE).
