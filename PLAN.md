@@ -4,6 +4,39 @@ Goal: expose teg to Claude Code (and other MCP clients) as a local MCP server, p
 hands-on MCP experience. Keep teg small and imperative (create a VM, add a link) rather than
 competing with declarative lab tools like netlab.
 
+## Action plan: going public
+
+Rulesets need a public repository on GitHub Free (a private one returns HTTP 403), so the
+branch protection waits until the repository is public.
+
+1. **Review** the repository on GitHub one last time: no personal paths, secrets or licensed images.
+2. **Make it public:**
+   `gh repo edit Jitter00/teg --visibility public --accept-visibility-change-consequences`
+3. **Protect `main`** with the ruleset kept in the repository:
+   `gh api -X POST repos/Jitter00/teg/rulesets --input .github/rulesets/protect-main.json`
+   - requires a PR (no direct pushes, also not for admins), squash merge only
+   - requires `ci-ok` from GitHub Actions (`integration_id` 15368), with the branch up to date
+   - blocks force pushes and deletion; no bypass actors (release-please merges through a PR too)
+   - to change it later, edit the JSON and `PUT repos/Jitter00/teg/rulesets/<id>` with it
+4. **Verify:**
+   - `gh api repos/Jitter00/teg/rulesets` lists `protect-main` as active
+   - a direct `git push origin main` is rejected
+   - an open PR shows `ci-ok` as required
+5. **Check the release token** on the first `feat:`, `fix:` or `docs:` merge: the Release PR
+   that release-please opens must get CI runs. If it doesn't, `RELEASE_PLEASE_TOKEN` is
+   missing, expired or lacks *Contents* / *Pull requests* write.
+6. **Token expiry:** put a reminder before the `RELEASE_PLEASE_TOKEN` expiry date. An expired
+   token fails silently: Release PRs just stop getting CI.
+7. **Archive the old GitLab repository** (it keeps the pre-publication history).
+
+Local development setup (any time, once):
+
+```bash
+uv sync                          # editable install into .venv
+uv run python setup_symlink.py   # repoint /usr/bin/teg from the old venv/ to .venv (sudo)
+rm -rf venv teg.egg-info         # leftovers from the setup.py era
+```
+
 ## Architecture
 
 - **MCP server** (stdio, not HTTP) wrapping `teg/vm.py` and `teg/network.py`, returning structured

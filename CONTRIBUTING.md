@@ -46,6 +46,8 @@ uv run ruff check . && uv run ruff format --check .
    message *Pull request title*, and automatically delete head branches.
 2. **Branch rules.** Settings → Rules → ruleset `protect-main` for the default branch: require
    a pull request, require the status check `ci-ok`, block force pushes and deletion.
+   Create it from the file in the repository:
+   `gh api -X POST repos/Jitter00/teg/rulesets --input .github/rulesets/protect-main.json`
    (GitHub Free enforces rulesets only on public repositories.)
 3. **Release token.** Create a fine-grained personal access token limited to this repository with
    *Contents* and *Pull requests* read/write, and save it as the repository secret
