@@ -1,5 +1,6 @@
-import libvirt
 import sys
+
+import libvirt
 from lxml import etree
 from lxml.builder import E
 
@@ -11,16 +12,16 @@ libvirt.registerErrorHandler(lambda _ctx, _err: None, None)
 def get_next_available_bridge(conn):
     # Get all active networks
     networks = conn.listAllNetworks()
-    
+
     # Extract bridge names from active networks
     used_bridges = set()
     for network in networks:
         xml = network.XMLDesc()
         root = etree.fromstring(xml)
-        bridge = root.find('bridge')
-        if bridge is not None and 'name' in bridge.attrib:
-            used_bridges.add(bridge.attrib['name'])
-    
+        bridge = root.find("bridge")
+        if bridge is not None and "name" in bridge.attrib:
+            used_bridges.add(bridge.attrib["name"])
+
     # Find the next available bridge name
     i = 0
     while True:
@@ -37,7 +38,7 @@ def get_next_available_network_name(conn):
         name = network.name()
         if name.startswith("p2p_"):
             used_names.add(name)
-    
+
     i = 1
     while True:
         network_name = f"p2p_{i}"
@@ -47,9 +48,9 @@ def get_next_available_network_name(conn):
 
 
 def qemu_connect():
-    conn = libvirt.open('qemu:///system')
+    conn = libvirt.open("qemu:///system")
     if conn is None:
-        print('Failed to open connection to qemu:///system', file=sys.stderr)
+        print("Failed to open connection to qemu:///system", file=sys.stderr)
         exit(1)
     return conn
 
@@ -69,20 +70,19 @@ def create_p2p_network():
     # Define the network
     network = conn.networkDefineXML(network_xml)
     if network is None:
-        print('Failed to define network', file=sys.stderr)
+        print("Failed to define network", file=sys.stderr)
         exit(1)
 
     # Create the network
     if network.create() < 0:
-        print('Failed to create network', file=sys.stderr)
+        print("Failed to create network", file=sys.stderr)
         exit(1)
 
     # Set the network to autostart
     if network.setAutostart(1) < 0:
-        print('Failed to set network to autostart', file=sys.stderr)
+        print("Failed to set network to autostart", file=sys.stderr)
         exit(1)
 
-
-    print(f"Network defined, set to autostart and started successfully")
+    print("Network defined, set to autostart and started successfully")
     conn.close()
     return next_network_name

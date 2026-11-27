@@ -18,6 +18,10 @@ competing with declarative lab tools like netlab.
 ## Order of work
 
 1. ~~Remove ISO-based installs (`create_vm_from_iso`); Linux VMs use cloud-init only.~~ Done.
+1. ~~CI and releases~~ (see CONTRIBUTING.md): `pyproject.toml` + uv, ruff, pytest, PR-title check,
+   `ci-ok` gate, release-please (Release PR, tag + GitHub Release, no PyPI), Dependabot.
+   Next tests: libvirt's `test:///default` driver for integration tests (needs the libvirt URI to
+   be configurable instead of the hardcoded `qemu:///system`).
 2. **Input validation** (also fixes an existing bug):
    - VM names: `^[a-zA-Z0-9][a-zA-Z0-9_-]{0,62}$`. Today `vm_name` goes unchecked into file paths
      (path traversal under `sudo teg`) and into cloud-init YAML (injection).
