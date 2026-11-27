@@ -1,0 +1,32 @@
+# Push to main (a merged PR): release-please keeps a Release PR up to date with the next
+# version and CHANGELOG, computed from the Conventional Commits merged since the last release.
+# Merging that Release PR tags vX.Y.Z and creates the GitHub Release. Nothing is published
+# to PyPI; install a release with: pip install git+https://github.com/Jitter00/teg@vX.Y.Z
+name: release
+
+on:
+  push:
+    branches: [main]
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  release-please:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7  # v5.0.0
+        with:
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
+          # PRs opened with the default GITHUB_TOKEN don't trigger CI, so the Release PR could
+          # never pass the required ci-ok check. RELEASE_PLEASE_TOKEN is a fine-grained PAT
+          # (Contents + Pull requests: read/write, this repo only); see CONTRIBUTING.md.
+          token: ${{ secrets.RELEASE_PLEASE_TOKEN || secrets.GITHUB_TOKEN }}

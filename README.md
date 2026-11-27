@@ -5,18 +5,31 @@ CLI tool for managing libvirt/QEMU VMs and lab networks.
 ## Prerequisites
 
 - libvirt, QEMU/KVM, `qemu-img` and `genisoimage` on the host
-- Python 3.6+
+- Python 3.10+
+- `libvirt-dev` and `pkg-config` (`libvirt-python` builds from source)
 - Base images (qcow2), see below
 
 ## Installation
 
-Optional: symlink `teg` into `/usr/bin` (requires sudo):
+Install a tagged release (replace `vX.Y.Z` with a tag from [Releases](https://github.com/Jitter00/teg/releases)):
 
 ```bash
-python setup_symlink.py
+uv tool install git+https://github.com/Jitter00/teg@vX.Y.Z
+# or: pipx install git+https://github.com/Jitter00/teg@vX.Y.Z
 ```
 
-With an editable install (`pip install -e .`), code changes take effect immediately; no reinstall needed.
+For development, from a clone:
+
+```bash
+uv sync            # creates .venv with teg (editable) and the dev tools
+uv run teg --help
+```
+
+Optional: symlink `teg` into `/usr/bin` (requires sudo), e.g. so `sudo teg` finds it:
+
+```bash
+uv run python setup_symlink.py
+```
 
 ## Base images
 
@@ -129,6 +142,7 @@ Each `create_vm` run writes a per-VM disk snapshot to `/var/lib/libvirt/images/<
 ## Command reference
 
 ```bash
+teg --version
 teg create_vm <name> [--device-type srx|switch|fortios|ubuntu24] [--networks NET ...] [--ssh-key PATH] [--user-data PATH]
 teg create_p2p_network
 teg start_vm <name> [name ...]
@@ -140,7 +154,13 @@ teg update_networks <name> [--networks NET ...]
 
 ## Development
 
-See [TODO.md](TODO.md) for planned work and open questions.
+```bash
+uv run pytest                              # tests
+uv run ruff check . && uv run ruff format .  # lint and format
+```
+
+Work happens in branches and pull requests; the PR title decides the next version.
+See [CONTRIBUTING.md](CONTRIBUTING.md). Planned work: [TODO.md](TODO.md) and [PLAN.md](PLAN.md).
 
 ## License
 

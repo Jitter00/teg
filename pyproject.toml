@@ -1,0 +1,53 @@
+[project]
+name = "teg"
+version = "0.1.0"
+description = "teg (test env generator): CLI for managing libvirt/QEMU VMs and point-to-point network labs"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.10"
+dependencies = [
+    "argcomplete>=3.0",
+    "libvirt-python>=10.0",
+    "lxml>=5.0",
+]
+keywords = ["libvirt", "qemu", "kvm", "network-lab", "juniper", "fortios", "cloud-init"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Environment :: Console",
+    "Operating System :: POSIX :: Linux",
+    "Programming Language :: Python :: 3",
+    "Topic :: System :: Emulators",
+    "Topic :: System :: Networking",
+]
+
+[project.urls]
+Repository = "https://github.com/Jitter00/teg"
+
+[project.scripts]
+teg = "teg.cli:main"
+
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["teg"]
+
+[dependency-groups]
+dev = [
+    "pytest>=8",
+    "ruff>=0.15",
+]
+
+[tool.ruff]
+line-length = 110
+target-version = "py310"
+src = ["teg", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "W", "F", "I", "B", "UP", "SIM"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"
