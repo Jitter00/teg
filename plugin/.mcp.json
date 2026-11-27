@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "teg": {
+      "command": "teg",
+      "args": ["mcp"]
+    }
+  }
+}

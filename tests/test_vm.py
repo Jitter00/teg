@@ -3,11 +3,12 @@
 from importlib.resources import files
 from string import Template
 
-from teg.vm import DEFAULT_IMAGES, DEVICE_SPECS
+from teg.config import DEFAULTS
+from teg.vm import DEVICE_SPECS
 
 
 def test_every_device_type_has_a_base_image():
-    assert set(DEVICE_SPECS) <= set(DEFAULT_IMAGES)
+    assert set(DEVICE_SPECS) <= set(DEFAULTS["images"])
 
 
 def test_device_specs_are_complete():

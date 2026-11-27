@@ -1,26 +1,14 @@
 #!/usr/bin/env python3
 import argparse
+import json
 import sys
 from importlib.metadata import version
 
 import argcomplete
 
-from teg.network import create_p2p_network
+from teg import network, vm
+from teg.errors import TegError
 from teg.validation import argparse_type, validate_network_name, validate_vm_name
-from teg.vm import (
-    DEVICE_SPECS,
-    create_vm,
-    has_images_write_access,
-    list_active_vm_names,
-    list_networks,
-    list_stopped_vm_names,
-    list_vm_names,
-    remove_vm,
-    start_vm,
-    stop_vm,
-    update_networks,
-    vm_files_to_remove,
-)
 
 
 def _vm_names_completer(vm_names_func):
@@ -31,137 +19,253 @@ def _vm_names_completer(vm_names_func):
     return completer
 
 
-def main():
-    parser = argparse.ArgumentParser(description="Manage virtual machines and networks")
+def build_parser():
+    parser = argparse.ArgumentParser(prog="teg", description="Manage lab VMs and networks on libvirt/QEMU")
     parser.add_argument("--version", action="version", version=f"%(prog)s {version('teg')}")
-    subparsers = parser.add_subparsers(dest="command", help="Command to run")
+    parser.add_argument("--json", action="store_true", help="Print results as JSON")
+    sub = parser.add_subparsers(dest="command", metavar="command")
+    network_type = argparse_type(validate_network_name)
 
-    # Start VM command
-    start_parser = subparsers.add_parser("start_vm", help="Start one or more existing VMs")
-    start_vm_names_arg = start_parser.add_argument("vm_names", nargs="+", help="Names of the VMs to start")
-    start_vm_names_arg.completer = _vm_names_completer(list_stopped_vm_names)
+    sub.add_parser("list_vms", help="List VMs with state, device type and networks")
 
-    # Stop VM command
-    stop_parser = subparsers.add_parser(
-        "stop_vm", help="Stop one or more existing VMs, or all VMs if no names are provided"
-    )
-    stop_vm_names_arg = stop_parser.add_argument(
-        "vm_names",
-        nargs="*",
-        help="Names of the VMs to stop (if none provided, all running VMs will be stopped)",
-    )
-    stop_vm_names_arg.completer = _vm_names_completer(list_active_vm_names)
+    p = sub.add_parser("show_vm", help="Show a VM's details, interfaces and IP addresses")
+    p.add_argument("vm_name").completer = _vm_names_completer(vm.list_vm_names)
 
-    # Remove VM command
-    remove_parser = subparsers.add_parser(
-        "remove_vm", help="Stop, undefine and delete the disk/seed files of one or more VMs"
-    )
-    remove_vm_names_arg = remove_parser.add_argument("vm_names", nargs="+", help="Names of the VMs to remove")
-    remove_vm_names_arg.completer = _vm_names_completer(list_vm_names)
-    remove_parser.add_argument("-y", "--yes", action="store_true", help="Do not ask for confirmation")
+    sub.add_parser("list_device_types", help="List device types and whether their base image is present")
 
-    # Create VM command
-    create_parser = subparsers.add_parser("create_vm", help="Create a new VM from a base image")
-    create_parser.add_argument(
+    p = sub.add_parser("create_vm", help="Create and start a VM from a base image")
+    p.add_argument(
         "vm_name", type=argparse_type(validate_vm_name), help="Name for the new VM (letters, digits, hyphens)"
     )
-    create_parser.add_argument(
-        "--device-type", choices=sorted(DEVICE_SPECS), help="Type of device to create (determines base image)"
+    p.add_argument("--device-type", choices=sorted(vm.DEVICE_SPECS), default="srx", help="Default: srx")
+    p.add_argument(
+        "--networks", nargs="+", type=network_type, help="p2p networks to attach (default always is)"
     )
-    create_parser.add_argument(
-        "--networks",
-        nargs="+",
-        type=argparse_type(validate_network_name),
-        help="p2p networks to connect to the VM (default is always attached)",
-    )
-    create_parser.add_argument(
+    p.add_argument(
         "--ssh-key",
-        help="SSH public key to inject via cloud-init (cloud-init device types only; "
-        "default: ~/.ssh/id_ed25519.pub or ~/.ssh/id_rsa.pub)",
+        help="SSH public key file for cloud-init device types "
+        "(default: ~/.ssh/id_ed25519.pub, then ~/.ssh/id_rsa.pub)",
     )
-    create_parser.add_argument(
-        "--user-data", help="Override the cloud-init user-data template (cloud-init device types only)"
+    p.add_argument("--user-data", help="Override the cloud-init user-data template (cloud-init types only)")
+
+    p = sub.add_parser("start_vm", help="Start one or more VMs")
+    p.add_argument("vm_names", nargs="+").completer = _vm_names_completer(vm.list_stopped_vm_names)
+
+    p = sub.add_parser("stop_vm", help="Stop VMs (graceful, forced after 60s); all running VMs if none given")
+    p.add_argument("vm_names", nargs="*").completer = _vm_names_completer(vm.list_active_vm_names)
+
+    p = sub.add_parser("remove_vm", help="Stop and undefine VMs and delete their disk and seed volumes")
+    p.add_argument("vm_names", nargs="+").completer = _vm_names_completer(vm.list_vm_names)
+    p.add_argument("-y", "--yes", action="store_true", help="Do not ask for confirmation")
+
+    p = sub.add_parser("list_networks", help="List the networks attached to a VM")
+    p.add_argument("vm_name").completer = _vm_names_completer(vm.list_vm_names)
+
+    p = sub.add_parser("update_networks", help="Set a VM's networks (restarts it if running)")
+    p.add_argument("vm_name").completer = _vm_names_completer(vm.list_vm_names)
+    p.add_argument(
+        "--networks", nargs="+", type=network_type, help="p2p networks, in order (default stays first)"
     )
 
-    # Update VM networks command
-    update_networks_parser = subparsers.add_parser(
-        "update_networks", help="Update the network interfaces of a VM"
-    )
-    update_networks_parser.add_argument("vm_name", help="Name of the VM to update")
-    update_networks_parser.add_argument(
-        "--networks",
-        nargs="+",
-        type=argparse_type(validate_network_name),
-        help="List of networks to connect to the VM (default network will always be present)",
-    )
+    for name, verb in (("attach_network", "Attach a VM to"), ("detach_network", "Detach a VM from")):
+        p = sub.add_parser(name, help=f"{verb} a p2p network (applies on next restart)")
+        p.add_argument("vm_name").completer = _vm_names_completer(vm.list_vm_names)
+        p.add_argument("network", type=network_type)
+        p.add_argument("--restart", action="store_true", help="Restart the VM now if it is running")
 
-    # List networks command
-    list_networks_parser = subparsers.add_parser("list_networks", help="List networks attached to a VM")
-    list_networks_parser.add_argument("vm_name", help="Name of the VM to query")
+    p = sub.add_parser("create_p2p_network", help="Create point-to-point networks (p2p_1, p2p_2, ...)")
+    p.add_argument("--count", type=int, default=1, help="How many to create (default 1)")
 
-    # Create P2P network command
-    subparsers.add_parser("create_p2p_network", help="Create a new point-to-point network")
+    p = sub.add_parser("remove_p2p_network", help="Remove p2p networks that no VM uses")
+    p.add_argument("networks", nargs="+", type=network_type)
 
+    sub.add_parser("list_lab_networks", help="List the default and p2p networks with their VMs")
+    sub.add_parser("mcp", help="Run the teg MCP server on stdio (for Claude Code and other MCP clients)")
+    return parser
+
+
+def _confirm_remove(names):
+    print("This will stop and undefine the following VMs and delete their files:")
+    for name in names:
+        try:
+            is_defined, files = vm.preview_remove(name)
+        except TegError as e:
+            print(f"  {name}: {e}")
+            continue
+        if not is_defined and not files:
+            print(f"  {name}: not found")
+            continue
+        print(f"  {name}" + ("" if is_defined else " (not defined; leftover files only)"))
+        for path in files:
+            print(f"    {path}")
+    return input("Proceed? [y/N] ").strip().lower() in ("y", "yes")
+
+
+def _each(names, func):
+    """Run func per name, reporting each failure; returns (results, all_ok)."""
+    results, ok = [], True
+    for name in names:
+        try:
+            results.append(func(name))
+        except TegError as e:
+            print(f"{name}: {e}", file=sys.stderr)
+            ok = False
+    return results, ok
+
+
+def _print_table(rows, columns):
+    if not rows:
+        print("(none)")
+        return
+    cells = [[str(c(row) if callable(c) else row.get(c, "")) for _, c in columns] for row in rows]
+    widths = [max(len(h), *(len(r[i]) for r in cells)) for i, (h, _) in enumerate(columns)]
+    print("  ".join(h.ljust(w) for (h, _), w in zip(columns, widths, strict=True)).rstrip())
+    for r in cells:
+        print("  ".join(c.ljust(w) for c, w in zip(r, widths, strict=True)).rstrip())
+
+
+def _print_results(results, empty="nothing to do"):
+    for r in results:
+        print(f"{r['name']}: {r['result']}")
+    if not results:
+        print(empty)
+
+
+def run(args):
+    """Execute a parsed command; return (result for --json, human-readable printer, success)."""
+    c = args.command
+    if c == "list_vms":
+        rows = vm.list_vms()
+        cols = [
+            ("NAME", "name"),
+            ("STATE", "state"),
+            ("TYPE", lambda r: r["device_type"] or "-"),
+            ("NETWORKS", lambda r: ",".join(r["networks"])),
+        ]
+        return rows, lambda: _print_table(rows, cols), True
+
+    if c == "show_vm":
+        info = vm.get_vm(args.vm_name)
+
+        def show():
+            kind = info["device_type"] or "not created by teg"
+            print(f"{info['name']}: {info['state']}, {kind}, {info['memory_mib']} MiB, {info['vcpus']} vCPU")
+            for i in info["interfaces"]:
+                addrs = " ".join(i["addresses"])
+                print(f"  {i['network']:<10} {i['mac'] or '-':<18} {i['model'] or '-':<7} {addrs}".rstrip())
+            if "ssh" in info:
+                print(f"  login: {info['ssh']}")
+
+        return info, show, True
+
+    if c == "list_device_types":
+        rows = vm.list_device_types()
+        present = {True: "yes", False: "MISSING", None: "?"}
+        cols = [
+            ("TYPE", "device_type"),
+            ("MEMORY", lambda r: f"{r['memory_mib']} MiB"),
+            ("VCPUS", "vcpus"),
+            ("NIC", "nic_model"),
+            ("BASE IMAGE", "base_image"),
+            ("PRESENT", lambda r: present[r["base_image_present"]]),
+        ]
+        return rows, lambda: _print_table(rows, cols), True
+
+    if c == "create_vm":
+        info = vm.create_vm(args.vm_name, args.device_type, args.networks, args.ssh_key, args.user_data)
+
+        def created():
+            print(f"VM {info['name']} created and started")
+            if vm.DEVICE_SPECS[args.device_type].get("cloud_init"):
+                print(f"Once cloud-init finishes, `teg show_vm {info['name']}` shows its IP and ssh command")
+
+        return info, created, True
+
+    if c == "start_vm":
+        results, ok = _each(args.vm_names, vm.start_vm)
+        return results, lambda: _print_results(results), ok
+
+    if c == "stop_vm":
+        names = args.vm_names or vm.list_active_vm_names()
+        results, ok = _each(names, vm.stop_vm)
+        return results, lambda: _print_results(results, "No running VMs"), ok
+
+    if c == "remove_vm":
+        if not args.yes and not _confirm_remove(args.vm_names):
+            return None, lambda: print("Aborted"), False
+        results, ok = _each(args.vm_names, vm.remove_vm)
+
+        def removed():
+            for r in results:
+                line = "undefined" if r["undefined"] else "was not defined"
+                if r["deleted"]:
+                    line += f", deleted {', '.join(r['deleted'])}"
+                print(f"{r['name']}: {line}")
+
+        return results, removed, ok
+
+    if c == "list_networks":
+        nets = vm.list_networks(args.vm_name)
+        return nets, lambda: print("\n".join(nets)), True
+
+    if c in ("update_networks", "attach_network", "detach_network"):
+        if c == "update_networks":
+            result = vm.set_networks(args.vm_name, args.networks, restart=True)
+        else:
+            func = vm.attach_network if c == "attach_network" else vm.detach_network
+            result = func(args.vm_name, args.network, restart=args.restart)
+
+        def updated():
+            print(f"{result['name']}: {', '.join(result['networks'])}")
+            if result["restart_required"]:
+                print("The VM is running: the change applies after it restarts (or use --restart)")
+
+        return result, updated, True
+
+    if c == "create_p2p_network":
+        nets = network.create_p2p_networks(args.count)
+        return nets, lambda: [print(f"Created {n['name']} (bridge {n['bridge']})") for n in nets], True
+
+    if c == "remove_p2p_network":
+        results, ok = _each(args.networks, network.remove_p2p_network)
+        return results, lambda: [print(f"Removed {r['name']}") for r in results], ok
+
+    if c == "list_lab_networks":
+        rows = network.list_lab_networks()
+        cols = [
+            ("NAME", "name"),
+            ("BRIDGE", "bridge"),
+            ("ACTIVE", "active"),
+            ("VMS", lambda r: ",".join(r["vms"])),
+        ]
+        return rows, lambda: _print_table(rows, cols), True
+
+    raise AssertionError(c)
+
+
+def main(argv=None):
+    parser = build_parser()
     argcomplete.autocomplete(parser)
-    args = parser.parse_args()
-
-    if args.command == "start_vm":
-        success = start_vm(*args.vm_names)
-        sys.exit(0 if success else 1)
-
-    elif args.command == "stop_vm":
-        success = stop_vm(*args.vm_names)
-        sys.exit(0 if success else 1)
-
-    elif args.command == "remove_vm":
-        if not has_images_write_access("remove_vm"):
-            sys.exit(1)
-        if not args.yes:
-            print("This will stop and undefine the following VMs and delete their files:")
-            for name in args.vm_names:
-                is_defined, files = vm_files_to_remove(name)
-                if not is_defined and not files:
-                    print(f"  {name}: not found")
-                    continue
-                print(f"  {name}" + ("" if is_defined else " (not defined; leftover files only)"))
-                for path in files:
-                    print(f"    {path}")
-            if input("Proceed? [y/N] ").strip().lower() not in ("y", "yes"):
-                print("Aborted")
-                sys.exit(1)
-        success = remove_vm(*args.vm_names)
-        sys.exit(0 if success else 1)
-
-    elif args.command == "create_vm":
-        success = create_vm(
-            args.vm_name,
-            args.device_type,
-            args.networks,
-            ssh_key_path=args.ssh_key,
-            user_data_path=args.user_data,
-        )
-        sys.exit(0 if success else 1)
-
-    elif args.command == "update_networks":
-        success = update_networks(args.vm_name, args.networks)
-        sys.exit(0 if success else 1)
-
-    elif args.command == "list_networks":
-        networks = list_networks(args.vm_name)
-        if networks is not None:
-            print("\n".join(networks))
-            sys.exit(0)
-        sys.exit(1)
-
-    elif args.command == "create_p2p_network":
-        network_name = create_p2p_network()
-        print(f"Created point-to-point network: {network_name}")
-        sys.exit(0)
-
-    else:
+    args = parser.parse_args(argv)
+    if args.command is None:
         parser.print_help()
-        sys.exit(1)
+        return 1
+    if args.command == "mcp":
+        from teg.mcp_server import main as mcp_main
+
+        mcp_main()
+        return 0
+    try:
+        result, show, ok = run(args)
+    except TegError as e:
+        print(f"teg: {e}", file=sys.stderr)
+        return 1
+    if args.json:
+        print(json.dumps(result, indent=2))
+    else:
+        show()
+    return 0 if ok else 1
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

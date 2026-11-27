@@ -1,14 +1,7 @@
 ## TODO
 
-- when trying teg start_vm <NAME> - return suggestion for closest name match in available virsh VMs
-- create/destroy multiple networks at a time
-
-
-- create unit tests
-- add semantic versioning CI/CD
-
-
-
+- integration test on a real KVM host in CI (GitHub runners have /dev/kvm): boot an ubuntu24 VM
+  from the cloud image and ssh in, as a manual or nightly job
 
 ## TO CHECK
 

@@ -10,6 +10,8 @@ dependencies = [
     "argcomplete>=3.0",
     "libvirt-python>=10.0",
     "lxml>=5.0",
+    "mcp>=2.3,<3",
+    "tomli>=2.0 ; python_full_version < '3.11'",
 ]
 keywords = ["libvirt", "qemu", "kvm", "network-lab", "juniper", "fortios", "cloud-init"]
 classifiers = [

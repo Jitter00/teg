@@ -65,16 +65,19 @@ Until the storage-pool refactor, `create_vm` and `remove_vm` need `sudo "$(comma
    - cloud-init username and SSH key: one well-formed line each.
    - `start_vm`/`stop_vm`/`list_networks`/`remove_vm` stay permissive: they only look names up in
      libvirt, and `remove_vm` already deletes only files directly inside the images directory.
-3. **Storage-pool refactor**, so no sudo is needed. `/var/lib/libvirt/images` is already libvirt's
-   `default` pool:
-   - Disks: `pool.createXML()` with a `<backingStore>` instead of `qemu-img create`.
-   - Seed ISO: build it in a temp dir, then upload it with `vol.upload()`.
-   - Removal: `vol.delete()` instead of `os.remove()`, keeping the base-image and in-use protection.
-   - Then drop `SUDO_USER` handling and `has_images_write_access`.
-4. **Config file** (`~/.config/teg/config.toml`) for the storage pool and the device-type to
-   base-image mappings, instead of the hardcoded `DEFAULT_IMAGES` in `teg/vm.py`.
-5. **MCP server** with the tools below.
-6. Hooks, skill, plugin packaging.
+3. ~~Storage-pool refactor~~: disks are qcow2 overlays created with `pool.createXML()`, seed ISOs
+   are uploaded with `vol.upload()`, removal uses `vol.delete()`. No sudo anywhere; verified on the
+   real host (create, boot, cloud-init login, remove) as a normal `libvirt` group member.
+4. ~~Config file~~ (`teg/config.py`): `~/.config/teg/config.toml` / `$TEG_CONFIG` for the libvirt
+   URI, the storage pool and device-type to base-image mappings; `$TEG_LIBVIRT_URI` overrides the URI.
+   Tests run against libvirt's `test:///default` driver.
+5. ~~MCP server~~ (`teg mcp`, `teg/mcp_server.py`, mcp SDK 2.x): the tools below. VMs created by teg
+   carry `<metadata><teg:vm device_type=... user=.../>`; `remove_vm` over MCP only removes those.
+6. ~~Hooks, skill, plugin~~ (`plugin/`, marketplace in `.claude-plugin/marketplace.json`):
+   PreToolUse `ask` on `mcp__plugin_teg_teg__remove_*`, PostToolUse audit log, skill `teg-lab`.
+
+Left for later: the NetBox reminder from the original idea is specific to one setup, so it is not
+in the public plugin; add it as a personal PostToolUse hook on `mcp__plugin_teg_teg__create_vm`.
 
 ## Tools
 
@@ -82,7 +85,6 @@ Until the storage-pool refactor, `create_vm` and `remove_vm` need `sudo "$(comma
 |---|---|---|
 | `list_vms` | read | name, state, device type, networks |
 | `get_vm` | read | state, interfaces, networks, IPs, SSH hint |
-| `list_vm_networks` | read | from `list_networks` |
 | `list_lab_networks` | read | p2p networks, bridges, attached VMs |
 | `list_device_types` | read | specs and whether each base image exists |
 | `create_vm` | write | name, device_type, networks; no `--user-data`/`--ssh-key` paths |
@@ -104,7 +106,8 @@ Use MCP tool annotations (`readOnlyHint`, `destructiveHint`). Errors should be u
 - Hooks are guardrails, not a boundary: Bash, `virsh` and the editable install can get around them.
   Real isolation means running Claude Code in a sandbox VM (nested virtualization works on this host:
   `kvm_intel` nested=Y, and `install_vm` already uses `host-passthrough`).
-- Never set up passwordless sudo for `teg`: `~/.local/bin/teg` is an editable install from this repo.
+- teg needs no sudo any more; never set up passwordless sudo for it (`~/.local/bin/teg` is an
+  editable install from this repo).
 
 ## Prior art (checked 2026-11-27)
 

@@ -1,0 +1,14 @@
+{
+  "name": "teg",
+  "description": "teg: build libvirt/KVM network labs from Claude Code",
+  "owner": {
+    "name": "Cristian Bandea"
+  },
+  "plugins": [
+    {
+      "name": "teg",
+      "source": "./plugin",
+      "description": "teg's MCP server, lab-building skill and safety hooks for libvirt/KVM network labs"
+    }
+  ]
+}
