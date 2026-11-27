@@ -28,7 +28,7 @@ Repository = "https://github.com/Jitter00/teg"
 teg = "teg.cli:main"
 
 [build-system]
-requires = ["hatchling>=1.27"]
+requires = ["hatchling>=1.33.0"]
 build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
