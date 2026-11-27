@@ -32,10 +32,13 @@ branch protection waits until the repository is public.
 Local development setup (any time, once):
 
 ```bash
-uv sync                          # editable install into .venv
-uv run python setup_symlink.py   # repoint /usr/bin/teg from the old venv/ to .venv (sudo)
-rm -rf venv teg.egg-info         # leftovers from the setup.py era
+uv tool install --editable .   # `teg` in ~/.local/bin, on PATH; code changes apply immediately
+uv sync                        # .venv with the dev tools (pytest, ruff)
+sudo rm /usr/bin/teg           # the old symlink into venv/
+rm -rf venv teg.egg-info       # leftovers from the setup.py era
 ```
+
+Until the storage-pool refactor, `create_vm` and `remove_vm` need `sudo "$(command -v teg)" ...`.
 
 ## Architecture
 
