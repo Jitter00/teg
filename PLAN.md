@@ -1,0 +1,70 @@
+# Plan: teg as an MCP server
+
+Goal: expose teg to Claude Code (and other MCP clients) as a local MCP server, partly to gain
+hands-on MCP experience. Keep teg small and imperative (create a VM, add a link) rather than
+competing with declarative lab tools like netlab.
+
+## Architecture
+
+- **MCP server** (stdio, not HTTP) wrapping `teg/vm.py` and `teg/network.py`, returning structured
+  data instead of printing.
+- **Hooks** in Claude Code settings:
+  - PreToolUse on `mcp__teg__remove_.*`: ask before deleting.
+  - PostToolUse on create/remove: audit log, and a reminder to register VMs in NetBox.
+- **Skill** (`SKILL.md`) with lab-building conventions: device types, getting the IP with
+  `virsh domifaddr`, p2p network usage.
+- Later, package all three as a **Claude Code plugin** for sharing.
+
+## Order of work
+
+1. ~~Remove ISO-based installs (`create_vm_from_iso`); Linux VMs use cloud-init only.~~ Done.
+2. **Input validation** (also fixes an existing bug):
+   - VM names: `^[a-zA-Z0-9][a-zA-Z0-9_-]{0,62}$`. Today `vm_name` goes unchecked into file paths
+     (path traversal under `sudo teg`) and into cloud-init YAML (injection).
+   - Network names: allow only `default` and `p2p_*`, so a lab VM can't be put on a host bridge.
+3. **Storage-pool refactor**, so no sudo is needed. `/var/lib/libvirt/images` is already libvirt's
+   `default` pool:
+   - Disks: `pool.createXML()` with a `<backingStore>` instead of `qemu-img create`.
+   - Seed ISO: build it in a temp dir, then upload it with `vol.upload()`.
+   - Removal: `vol.delete()` instead of `os.remove()`, keeping the base-image and in-use protection.
+   - Then drop `SUDO_USER` handling and `has_images_write_access`.
+4. **Config file** (`~/.config/teg/config.toml`) for the storage pool and the device-type to
+   base-image mappings, instead of the hardcoded `DEFAULT_IMAGES` in `teg/vm.py`.
+5. **MCP server** with the tools below.
+6. Hooks, skill, plugin packaging.
+
+## Tools
+
+| Tool | Kind | Notes |
+|---|---|---|
+| `list_vms` | read | name, state, device type, networks |
+| `get_vm` | read | state, interfaces, networks, IPs, SSH hint |
+| `list_vm_networks` | read | from `list_networks` |
+| `list_lab_networks` | read | p2p networks, bridges, attached VMs |
+| `list_device_types` | read | specs and whether each base image exists |
+| `create_vm` | write | name, device_type, networks; no `--user-data`/`--ssh-key` paths |
+| `start_vm` / `stop_vm` | write | `stop_vm` requires names (no "stop all") |
+| `create_lab_network` | write | `count` parameter |
+| `attach_network` / `detach_network` | write | split from `update_networks`, which replaces the whole list |
+| `remove_vm` | destructive | ask-hook; consider limiting to teg-created VMs (domain `<metadata>` tag) |
+| `remove_lab_network` | destructive | refuse if VMs are still attached |
+
+Use MCP tool annotations (`readOnlyHint`, `destructiveHint`). Errors should be useful, for example
+"VM 'srx2' not found, did you mean 'srx1'?".
+
+## Security notes
+
+- Access to `qemu:///system` is root-equivalent. Never add raw XML, custom disk paths or
+  free-form ISO path parameters.
+- Treat guest-reported data (DHCP hostnames etc.) as untrusted; it is a prompt-injection channel.
+- Check free RAM and the running VM count before `create_vm` (a vMX takes 16 GB).
+- Hooks are guardrails, not a boundary: Bash, `virsh` and the editable install can get around them.
+  Real isolation means running Claude Code in a sandbox VM (nested virtualization works on this host:
+  `kvm_intel` nested=Y, and `install_vm` already uses `host-passthrough`).
+- Never set up passwordless sudo for `teg`: `/usr/bin/teg` is an editable install from this repo.
+
+## Prior art (checked 2026-11-27)
+
+- ipspace/netlab (declarative labs, libvirt provider), karmab/kcli, containerlab + vrnetlab.
+- MCP: xorrkaz/cml-mcp, ChistokhinSV/gns3-mcp, MatiasVara/libvirt-mcp (experimental),
+  steinzi/netlab-mcp.

@@ -1,0 +1,55 @@
+# Byte-compiled / cached Python
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Packaging / build output
+build/
+dist/
+*.egg-info/
+.eggs/
+*.egg
+wheels/
+pip-wheel-metadata/
+
+# Virtual environments
+venv/
+.venv/
+env/
+ENV/
+
+# Environment / secrets
+.env
+.env.*
+!.env.example
+
+# Test, coverage and type-check caches
+.pytest_cache/
+.tox/
+.nox/
+.coverage
+.coverage.*
+htmlcov/
+coverage.xml
+.mypy_cache/
+.ruff_cache/
+.pyre/
+
+# Editors and OS
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+
+# Claude Code local (per-user) settings
+.claude/settings.local.json
+
+# VM disk and installer images: large, and vendor images (vSRX, vMX, FortiOS)
+# are licensed and must not be redistributed. They belong in the libvirt pool.
+*.qcow2
+*.img
+*.iso
+*.vmdk
+*.ova
