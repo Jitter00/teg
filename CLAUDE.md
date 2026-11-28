@@ -1,7 +1,7 @@
 # teg
 
 teg builds network labs (Juniper vSRX/vMX, FortiOS, Ubuntu VMs and point-to-point links) on
-this machine's libvirt/KVM host. See README.md for the CLI and PLAN.md for the design.
+this machine's libvirt/KVM host. See README.md for the CLI, the MCP server and the security notes.
 
 ## Building or changing labs
 
@@ -19,5 +19,7 @@ this machine's libvirt/KVM host. See README.md for the CLI and PLAN.md for the d
 
 - `uv sync`, then `uv run ruff format`, `uv run ruff check` and `uv run pytest` (tests use
   libvirt's `test:///default` driver, no KVM needed).
+- Access to `qemu:///system` is root-equivalent: never give the MCP tools raw XML, custom disk
+  paths or free-form file-path parameters, and never set up passwordless sudo for teg.
 - Branches and PRs only; the PR title is a Conventional Commit and decides the next version
   (see CONTRIBUTING.md).

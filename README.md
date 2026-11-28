@@ -219,7 +219,7 @@ claude plugin validate ./plugin              # the Claude Code plugin
 ```
 
 Work happens in branches and pull requests; the PR title decides the next version.
-See [CONTRIBUTING.md](CONTRIBUTING.md). Planned work: [TODO.md](TODO.md) and [PLAN.md](PLAN.md).
+See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License
 
