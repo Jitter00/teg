@@ -6,21 +6,27 @@ description: Build, change or tear down network labs of Juniper vSRX/vMX, FortiG
 # Building labs with teg
 
 teg's MCP tools (`mcp__plugin_teg_teg__*`) manage VMs and links on this machine's libvirt host.
+Use them, not the `teg` CLI: only the tools come with the confirmation prompt before removals,
+the audit log and the guard that keeps `remove_vm` off VMs teg didn't create. If the tools aren't
+available, say so and ask the user before falling back to the CLI; never remove anything through
+the CLI without the user's explicit go-ahead.
 
 ## Before changing anything
 
 1. `list_device_types`: which device types exist and whether their base image is present.
    A missing base image can't be fixed from here; tell the user which file to put in the pool.
-2. `list_vms` and `list_lab_networks`: what already exists. Don't reuse names or links that are
-   in use; VMs marked `managed_by_teg: false` belong to the user and must be left alone.
+2. `list_vms` and `list_lab_networks`: what already exists. Don't reuse VM names or p2p networks
+   that a VM is attached to; VMs marked `managed_by_teg: false` belong to the user and must be
+   left alone.
 3. Check memory: a `switch` (vMX) needs 16 GB, `srx` 4 GB, `fortios` and `ubuntu24` 2 GB each.
    `create_vm` refuses when the host is short, so plan big labs with the user first.
 
 ## Building a topology
 
-- One `p2p_<n>` network per point-to-point link. Create them in one call
-  (`create_lab_network` with `count`), then pass both ends' links to `create_vm` in the order the
-  interfaces should appear.
+- One `p2p_<n>` network per point-to-point link. Get them in one call (`create_lab_network` with
+  `count` = number of links): it hands out p2p networks no VM uses first and only creates the
+  shortfall (`reused` in the result says which). Use the names it returns, don't pick networks
+  yourself. Then pass both ends' links to `create_vm` in the order the interfaces should appear.
 - Interface order = network order. `default` (NAT, management, DHCP) is always first:
   - vSRX / vMX: `fxp0` = default, then `ge-0/0/0`, `ge-0/0/1`, ... in network order
   - FortiOS: `port1` = default, then `port2`, `port3`, ...

@@ -84,6 +84,7 @@ def build_parser():
 
     p = sub.add_parser("create_p2p_network", help="Create point-to-point networks (p2p_1, p2p_2, ...)")
     p.add_argument("--count", type=int, default=1, help="How many to create (default 1)")
+    p.add_argument("--reuse", action="store_true", help="Hand out p2p networks no VM uses first")
 
     p = sub.add_parser("remove_p2p_network", help="Remove p2p networks that no VM uses")
     p.add_argument("networks", nargs="+", type=network_type)
@@ -268,8 +269,15 @@ def run(args):
         return result, updated, True
 
     if c == "create_p2p_network":
-        nets = network.create_p2p_networks(args.count)
-        return nets, lambda: [print(f"Created {n['name']} (bridge {n['bridge']})") for n in nets], True
+        nets = network.create_p2p_networks(args.count, reuse=args.reuse)
+        return (
+            nets,
+            lambda: [
+                print(f"{'Reused' if n['reused'] else 'Created'} {n['name']} (bridge {n['bridge']})")
+                for n in nets
+            ],
+            True,
+        )
 
     if c == "remove_p2p_network":
         results, ok = _each(args.networks, network.remove_p2p_network)

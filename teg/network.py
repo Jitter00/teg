@@ -65,13 +65,33 @@ def network_names(conn):
     return [n.name() for n in conn.listAllNetworks(0)]
 
 
-def create_p2p_networks(count=1):
-    """Create `count` isolated, autostarted p2p networks; return [{"name", "bridge"}]."""
+def create_p2p_networks(count=1, reuse=False):
+    """
+    Return `count` p2p networks as [{"name", "bridge", "reused"}], creating them isolated and
+    autostarted. With `reuse`, p2p networks that no VM uses are handed out first (lowest number
+    first, started if inactive) and only the shortfall is created.
+    """
     if not isinstance(count, int) or not 1 <= count <= 32:
         raise TegError("count must be between 1 and 32")
-    created = []
+    result = []
     with connect() as conn:
-        for _ in range(count):
+        if reuse:
+            attached = _attached_vms(conn)
+            free = [
+                n
+                for n in conn.listAllNetworks(0)
+                if n.name().startswith(P2P_PREFIX) and not attached.get(n.name())
+            ]
+            for net in sorted(free, key=lambda n: _sort_key(n.name()))[:count]:
+                try:
+                    if not net.isActive():
+                        net.create()
+                    if not net.autostart():
+                        net.setAutostart(1)
+                except libvirt.libvirtError as e:
+                    raise TegError(f"failed to start network {net.name()}: {e}") from e
+                result.append({"name": net.name(), "bridge": _bridge_name(net), "reused": True})
+        while len(result) < count:
             nets = conn.listAllNetworks(0)
             name = _next_free({n.name() for n in nets}, P2P_PREFIX + "{}", 1)
             bridge = _next_free({_bridge_name(n) for n in nets}, "virbr{}", 0)
@@ -84,8 +104,8 @@ def create_p2p_networks(count=1):
                 net.setAutostart(1)
             except libvirt.libvirtError as e:
                 raise TegError(f"failed to create network {name}: {e}") from e
-            created.append({"name": name, "bridge": bridge})
-    return created
+            result.append({"name": name, "bridge": bridge, "reused": False})
+    return result
 
 
 def remove_p2p_network(name):
