@@ -1,6 +1,6 @@
 [project]
 name = "teg"
-version = "0.4.1"
+version = "0.4.2"
 description = "teg (test env generator): CLI for managing libvirt/QEMU VMs and point-to-point network labs"
 readme = "README.md"
 license = "MIT"
