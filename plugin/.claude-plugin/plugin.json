@@ -1,0 +1,12 @@
+{
+  "name": "teg",
+  "version": "0.1.2",
+  "description": "Build and manage network labs (Juniper vSRX/vMX, FortiOS, Ubuntu) on a local libvirt/KVM host through teg's MCP server, with a confirmation guard on destructive tools.",
+  "author": {
+    "name": "Cristian Bandea"
+  },
+  "homepage": "https://github.com/Jitter00/teg",
+  "repository": "https://github.com/Jitter00/teg",
+  "license": "MIT",
+  "keywords": ["libvirt", "kvm", "network-lab", "juniper", "mcp"]
+}

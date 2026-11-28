@@ -1,13 +1,15 @@
 # teg
 
-CLI tool for managing libvirt/QEMU VMs and lab networks.
+teg (test env generator) builds network labs on a libvirt/QEMU/KVM host: Juniper vSRX and vMX,
+FortiGate and Ubuntu VMs, linked by isolated point-to-point networks. Use it from the command
+line, or let Claude Code (or any MCP client) drive it through teg's MCP server.
 
 ## Prerequisites
 
-- libvirt, QEMU/KVM, `qemu-img` and `genisoimage` on the host
-- Python 3.10+
-- `libvirt-dev` and `pkg-config` (`libvirt-python` builds from source)
-- Base images (qcow2), see below
+- libvirt with QEMU/KVM, and `genisoimage` (for cloud-init VMs)
+- Your user in the `libvirt` group. teg does everything through libvirt, so it never needs sudo.
+- Python 3.10+, plus `libvirt-dev` and `pkg-config` (`libvirt-python` builds from source)
+- Base images in a libvirt storage pool (see [Base images](#base-images))
 
 ## Installation
 
@@ -27,146 +29,153 @@ uv tool install --editable .   # `teg` on your PATH; code changes take effect im
 uv sync                        # .venv with teg and the dev tools, for `uv run pytest` etc.
 ```
 
-### Running with sudo
+## Use with Claude Code
 
-`create_vm` and `remove_vm` write to `/var/lib/libvirt/images/`, which is owned by root, so they
-need sudo (the other commands only need membership of the `libvirt` group). `sudo` searches only
-its own `secure_path`, not `~/.local/bin`, so pass the full path:
+The repository is also a Claude Code plugin marketplace. With `teg` installed (above), in Claude Code:
 
-```bash
-sudo "$(command -v teg)" create_vm srx1 --device-type srx
 ```
+/plugin install teg --marketplace Jitter00/teg
+```
+
+(or `/plugin marketplace add Jitter00/teg`, then `/plugin install teg@teg`). The plugin brings:
+
+- **MCP server** (`teg mcp`): tools to list, create, start, stop and remove VMs and lab networks,
+  and to attach and detach links. Deliberately narrower than the CLI: no file-path parameters,
+  `stop_vm` needs explicit names, and `remove_vm` only removes VMs teg created.
+- **Skill** `teg-lab`: how to plan a topology, interface order per platform, memory limits.
+- **Hooks**: removing a VM or network always asks you first, naming what will be deleted; every
+  change is logged to `~/.local/state/teg/audit.log`.
+
+Then ask, for example: *"Build two vSRX connected by one link, plus an Ubuntu host behind the first."*
+
+Other MCP clients can run the server directly with the command `teg mcp` (stdio).
 
 ## Base images
 
-Appliance VMs are cloned from qcow2 base images in `/var/lib/libvirt/images/`:
+VMs are thin qcow2 overlays on base images kept in a libvirt storage pool (by default the pool
+`default`, usually `/var/lib/libvirt/images/`):
 
-| Device type | Base image | Notes |
+| Device type | Base image | Specs |
 |-------------|------------|-------|
-| `srx` | `default_srx.qcow2` | Juniper vSRX |
-| `switch` | `default_switch.qcow2` | Juniper vMX (EVPN/VXLAN) |
-| `fortios` | `fortios.qcow2` | FortiOS KVM image |
-| `ubuntu24` | `default_ubuntu24.qcow2` | Ubuntu 24.04 cloud image (cloud-init) |
+| `srx` | `default_srx.qcow2` | Juniper vSRX: 4 GB RAM, 2 vCPUs, virtio NICs |
+| `switch` | `default_switch.qcow2` | Juniper vMX (EVPN/VXLAN): 16 GB RAM, 4 vCPUs, virtio NICs |
+| `fortios` | `fortios.qcow2` | FortiOS KVM image: 2 GB RAM, 1 vCPU, e1000 NICs |
+| `ubuntu24` | `default_ubuntu24.qcow2` | Ubuntu 24.04 cloud image: 2 GB RAM, 2 vCPUs, 20G disk, cloud-init |
 
-Obtain Juniper/FortiOS images from the vendor; place qcow2 files on the host before creating VMs. Add or change mappings in `teg/vm.py` (`DEFAULT_IMAGES`).
+Get the Juniper and FortiOS images from the vendor and the Ubuntu cloud image from
+cloud-images.ubuntu.com, and copy them into the pool once (e.g. `sudo cp ... /var/lib/libvirt/images/`).
+`teg list_device_types` shows which ones teg can find.
+
+## Configuration
+
+Optional, in `~/.config/teg/config.toml` (or the file named by `$TEG_CONFIG`):
+
+```toml
+libvirt_uri = "qemu:///system"   # $TEG_LIBVIRT_URI overrides it
+storage_pool = "default"
+
+[images]                         # device type -> base image volume in the pool
+ubuntu24 = "noble-server-cloudimg-amd64.qcow2"
+```
+
+Anything not set keeps the defaults shown above.
 
 ## Creating VMs
 
-VM names must be valid hostnames: 1-63 letters, digits and hyphens, starting and ending with a
-letter or digit (for example `vsrx1`, `ubuntu24-1`). The name becomes the guest's hostname and
-part of its disk file name. VMs can only be attached to `default` and teg's `p2p_<n>` networks.
-
-### Juniper vSRX
-
-Place `default_srx.qcow2` in `/var/lib/libvirt/images/`, then:
-
 ```bash
 teg create_vm srx1 --device-type srx
-```
-
-Specs: 4 GB RAM, 2 vCPUs, virtio NICs.
-
-### Juniper vMX (switch)
-
-Place `default_switch.qcow2` in `/var/lib/libvirt/images/`, then:
-
-```bash
 teg create_vm vmx1 --device-type switch
+teg create_vm fw1 --device-type fortios
+teg create_vm host1 --device-type ubuntu24
 ```
 
-Specs: 16 GB RAM, 4 vCPUs, virtio NICs.
-
-### FortiOS
-
-Place `fortios.qcow2` in `/var/lib/libvirt/images/`, then:
-
-```bash
-teg create_vm fortigate1 --device-type fortios
-```
-
-Specs: 2 GB RAM, 1 vCPU, e1000 NICs.
+VM names must be valid hostnames: 1-63 letters, digits and hyphens, starting and ending with a
+letter or digit. The name becomes the guest's hostname and part of its disk volume's name.
+`create_vm` checks the name, the networks, free memory and the base image before changing
+anything, and cleans up after itself if a later step fails.
 
 ### Ubuntu 24.04 (cloud-init)
 
-Place the Ubuntu 24.04 cloud image as `default_ubuntu24.qcow2` in `/var/lib/libvirt/images/`, then:
+No installer runs. teg builds a cloud-init NoCloud seed (`<name>-seed.iso` in the pool) from
+`teg/cloud-init/user-data`. It creates a user named after you, with passwordless sudo and your SSH
+public key (`~/.ssh/id_ed25519.pub`, falling back to `~/.ssh/id_rsa.pub`). Once it has booted:
 
 ```bash
-sudo "$(command -v teg)" create_vm ubuntu24-1 --device-type ubuntu24
+teg show_vm host1    # shows the IP address and the ssh command
 ```
 
-Under sudo, the VM user and SSH key still come from the invoking user (`$SUDO_USER`), not root.
-
-No installer runs. teg builds a cloud-init NoCloud seed ISO (`/var/lib/libvirt/images/<name>-seed.iso`)
-from `teg/cloud-init/user-data`. The seed creates a user named after your local `$USER`, gives it
-passwordless sudo, and adds your SSH public key to it (`~/.ssh/id_ed25519.pub`, falling back to
-`~/.ssh/id_rsa.pub`). Then connect:
-
-```bash
-virsh domifaddr ubuntu24-1
-ssh $USER@<ip>
-```
-
-Options: `--ssh-key PATH` picks a different public key; `--user-data PATH` uses your own user-data
-template. In a template, `${hostname}`, `${username}` and `${ssh_key}` are replaced with real values.
-
-Specs: 2 GB RAM, 2 vCPUs, virtio disk/NICs, 20G disk (the root filesystem grows on first boot).
+Options: `--ssh-key PATH` picks another public key; `--user-data PATH` uses your own template, in
+which `${hostname}`, `${username}` and `${ssh_key}` are replaced.
 
 ## Networks
 
-Create point-to-point lab networks (`p2p_1`, `p2p_2`, …):
+Every VM's first interface is on libvirt's `default` network (NAT, DHCP, management). Links between
+VMs are isolated point-to-point networks, `p2p_1`, `p2p_2`, ...:
 
 ```bash
-teg create_p2p_network
-```
-
-Attach networks when creating a VM:
-
-```bash
+teg create_p2p_network --count 2
 teg create_vm srx1 --device-type srx --networks p2p_1 p2p_2
-teg create_vm ubuntu24-1 --device-type ubuntu24 --networks p2p_1
+teg create_vm srx2 --device-type srx --networks p2p_1
+teg list_lab_networks                       # which VMs are on which network
 ```
 
-Update networks on an existing VM:
+Interface order follows the network order: on vSRX, `fxp0` is `default`, then `ge-0/0/0`,
+`ge-0/0/1`, ...
+
+Changing the links of an existing VM:
 
 ```bash
-teg list_networks srx1
-teg update_networks srx1 --networks p2p_1 p2p_3
+teg attach_network srx2 p2p_2               # add as the next interface
+teg detach_network srx2 p2p_1
+teg update_networks srx1 --networks p2p_2 p2p_1   # set all links at once, in this order
+teg remove_p2p_network p2p_2                # refused while a VM still uses it
 ```
 
-The `default` libvirt network is always attached.
+`attach_network` and `detach_network` change the VM's definition; a running VM picks the change
+up on its next start (`--restart` restarts it now). `update_networks` restarts a running VM.
 
 ## VM lifecycle
 
 ```bash
+teg list_vms
 teg start_vm srx1 vmx1
-teg stop_vm srx1          # stop specific VMs
-teg stop_vm               # stop all running VMs
-sudo "$(command -v teg)" remove_vm srx1   # stop, undefine, delete <name>.qcow2 and <name>-seed.iso
+teg stop_vm srx1          # graceful shutdown, forced off after 60 s
+teg stop_vm               # all running VMs
+teg remove_vm srx1        # stop, undefine, delete its disk and seed volumes
 ```
 
-`remove_vm` lists the files it will delete and asks for confirmation (`-y` skips the prompt).
-It only deletes files in `/var/lib/libvirt/images/` and never the base images.
-
-Each `create_vm` run writes a per-VM disk snapshot to `/var/lib/libvirt/images/<vm_name>.qcow2`.
+`remove_vm` lists the volumes it will delete and asks first (`-y` skips the prompt). It only deletes
+volumes directly in the storage pool that belong to that VM, never base images or another VM's files.
 
 ## Command reference
 
 ```bash
 teg --version
+teg [--json] list_vms
+teg [--json] show_vm <name>
+teg [--json] list_device_types
 teg create_vm <name> [--device-type srx|switch|fortios|ubuntu24] [--networks NET ...] [--ssh-key PATH] [--user-data PATH]
-teg create_p2p_network
 teg start_vm <name> [name ...]
 teg stop_vm [name ...]
 teg remove_vm <name> [name ...] [-y]
 teg list_networks <name>
 teg update_networks <name> [--networks NET ...]
+teg attach_network <name> <network> [--restart]
+teg detach_network <name> <network> [--restart]
+teg create_p2p_network [--count N]
+teg remove_p2p_network <network> [network ...]
+teg [--json] list_lab_networks
+teg mcp                   # MCP server on stdio
 ```
+
+`--json` prints machine-readable output for any command.
 
 ## Development
 
 ```bash
-uv run pytest                              # tests
+uv run pytest                                # tests (use libvirt's test driver, no KVM needed)
 uv run ruff check . && uv run ruff format .  # lint and format
+claude plugin validate ./plugin              # the Claude Code plugin
 ```
 
 Work happens in branches and pull requests; the PR title decides the next version.

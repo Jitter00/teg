@@ -1,0 +1,31 @@
+{
+  "description": "teg: confirm before destructive lab tools; keep an audit log of lab changes",
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "^mcp__plugin_teg_teg__remove_(vm|lab_network)$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3",
+            "args": ["-I", "${CLAUDE_PLUGIN_ROOT}/hooks/teg_hook.py", "confirm"],
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "^mcp__plugin_teg_teg__(create_vm|start_vm|stop_vm|remove_vm|attach_network|detach_network|create_lab_network|remove_lab_network)$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3",
+            "args": ["-I", "${CLAUDE_PLUGIN_ROOT}/hooks/teg_hook.py", "audit"],
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -4,13 +4,21 @@ import subprocess
 from importlib.metadata import version
 
 COMMANDS = {
+    "list_vms",
+    "show_vm",
+    "list_device_types",
+    "create_vm",
     "start_vm",
     "stop_vm",
     "remove_vm",
-    "create_vm",
-    "update_networks",
     "list_networks",
+    "update_networks",
+    "attach_network",
+    "detach_network",
     "create_p2p_network",
+    "remove_p2p_network",
+    "list_lab_networks",
+    "mcp",
 }
 
 
