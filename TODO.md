@@ -1,8 +1,3 @@
-## TODO
-
-- integration test on a real KVM host in CI (GitHub runners have /dev/kvm): boot an ubuntu24 VM
-  from the cloud image and ssh in, as a manual or nightly job
-
 ## TO CHECK
 
 - why can't I see the traffic using monitor traffic
