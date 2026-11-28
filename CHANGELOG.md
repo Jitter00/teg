@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.3](https://github.com/Jitter00/teg/compare/v0.4.2...v0.4.3) (2026-11-28)
+
+
+### Documentation
+
+* remove the finished plan and TODO ([#19](https://github.com/Jitter00/teg/issues/19)) ([f155a53](https://github.com/Jitter00/teg/commit/f155a530216ba5a0ea4e078e728b835979447bf5))
+
 ## [0.4.2](https://github.com/Jitter00/teg/compare/v0.4.1...v0.4.2) (2026-11-28)
 
 
