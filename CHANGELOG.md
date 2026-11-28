@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.0](https://github.com/Jitter00/teg/compare/v0.1.2...v0.2.0) (2026-11-28)
+
+
+### Features
+
+* MCP server, Claude Code plugin, storage-pool disks and config file ([#9](https://github.com/Jitter00/teg/issues/9)) ([fd6dd78](https://github.com/Jitter00/teg/commit/fd6dd786fe8566650d72bea0f46498cbf27fa90a))
+
 ## [0.1.2](https://github.com/Jitter00/teg/compare/v0.1.1...v0.1.2) (2026-11-27)
 
 
