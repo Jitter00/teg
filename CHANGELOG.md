@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.1](https://github.com/Jitter00/teg/compare/v0.4.0...v0.4.1) (2026-11-28)
+
+
+### Documentation
+
+* add security policy and README security notes ([#15](https://github.com/Jitter00/teg/issues/15)) ([874f5e3](https://github.com/Jitter00/teg/commit/874f5e3a25707a2dd544ba8f2e6d0f6333847993))
+
 ## [0.4.0](https://github.com/Jitter00/teg/compare/v0.3.0...v0.4.0) (2026-11-28)
 
 
