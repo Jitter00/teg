@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.0](https://github.com/Jitter00/teg/compare/v0.2.0...v0.3.0) (2026-11-28)
+
+
+### Features
+
+* glob patterns for start_vm, stop_vm and remove_vm ([#11](https://github.com/Jitter00/teg/issues/11)) ([79f1f94](https://github.com/Jitter00/teg/commit/79f1f949087bc82730cd6d9ead806d6b9e813720))
+
 ## [0.2.0](https://github.com/Jitter00/teg/compare/v0.1.2...v0.2.0) (2026-11-28)
 
 
