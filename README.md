@@ -11,6 +11,11 @@ line, or let Claude Code (or any MCP client) drive it through teg's MCP server.
 - Python 3.10+, plus `libvirt-dev` and `pkg-config` (`libvirt-python` builds from source)
 - Base images in a libvirt storage pool (see [Base images](#base-images))
 
+> **Note:** teg does not ship any images. Names such as `default_srx.qcow2` and
+> `default_switch.qcow2` are not vendor files: they are ordinary vendor images (e.g.
+> `junos-media-vsrx-x86-64-vmdisk-20.4R3.8.qcow2`) that you prepare once with a minimal starting
+> config and save under that name. See [Base images](#base-images).
+
 ## Installation
 
 Install a tagged release (replace `vX.Y.Z` with a tag from [Releases](https://github.com/Jitter00/teg/releases)):
@@ -65,6 +70,15 @@ VMs are thin qcow2 overlays on base images kept in a libvirt storage pool (by de
 Get the Juniper and FortiOS images from the vendor and the Ubuntu cloud image from
 cloud-images.ubuntu.com, and copy them into the pool once (e.g. `sudo cp ... /var/lib/libvirt/images/`).
 `teg list_device_types` shows which ones teg can find.
+
+The `default_*` Juniper images are the vendor images plus a little initial config, so every VM
+cloned from them is reachable straight away. To make one, boot the vendor image once (for
+example `junos-media-vsrx-x86-64-vmdisk-20.4R3.8.qcow2` for `srx`), set a root password, add your
+SSH public key, commit, shut it down cleanly, and save the disk in the pool as
+`default_srx.qcow2` (likewise `default_switch.qcow2` from the vMX image). An untouched vendor
+image works too, but you then do that first-login setup on the console of every new VM. If you
+would rather keep your own file names, map them under `[images]` in the
+[configuration](#configuration).
 
 ## Configuration
 
@@ -141,11 +155,18 @@ teg list_vms
 teg start_vm srx1 vmx1
 teg stop_vm srx1          # graceful shutdown, forced off after 60 s
 teg stop_vm               # all running VMs
+teg start_vm 'vsrx*'      # start, stop and remove accept glob patterns
 teg remove_vm srx1        # stop, undefine, delete its disk and seed volumes
+teg remove_vm 'vsrx*'     # every VM whose name matches the glob pattern
 ```
 
 `remove_vm` lists the volumes it will delete and asks first (`-y` skips the prompt). It only deletes
 volumes directly in the storage pool that belong to that VM, never base images or another VM's files.
+
+`start_vm`, `stop_vm` and `remove_vm` accept glob patterns (`*`, `?`, `[...]`) and mix them freely
+with plain names. Quote patterns so the shell does not expand them against files in the current
+directory. A pattern matches any VM on the libvirt host, not only those teg created; `remove_vm`
+shows the VMs it expanded to in its prompt, so read the list before confirming.
 
 ## Command reference
 
@@ -155,9 +176,9 @@ teg [--json] list_vms
 teg [--json] show_vm <name>
 teg [--json] list_device_types
 teg create_vm <name> [--device-type srx|switch|fortios|ubuntu24] [--networks NET ...] [--ssh-key PATH] [--user-data PATH]
-teg start_vm <name> [name ...]
-teg stop_vm [name ...]
-teg remove_vm <name> [name ...] [-y]
+teg start_vm <name|pattern> [name|pattern ...]
+teg stop_vm [name|pattern ...]
+teg remove_vm <name|pattern> [name|pattern ...] [-y]
 teg list_networks <name>
 teg update_networks <name> [--networks NET ...]
 teg attach_network <name> <network> [--restart]
