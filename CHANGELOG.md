@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.2](https://github.com/Jitter00/teg/compare/v0.4.1...v0.4.2) (2026-11-28)
+
+
+### Documentation
+
+* update plan for the memory check and teg-only removal ([#17](https://github.com/Jitter00/teg/issues/17)) ([5a3879f](https://github.com/Jitter00/teg/commit/5a3879fd4211e8545924c374343ff90b443ebc3d))
+
 ## [0.4.1](https://github.com/Jitter00/teg/compare/v0.4.0...v0.4.1) (2026-11-28)
 
 
