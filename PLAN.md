@@ -46,7 +46,7 @@ Until the storage-pool refactor, `create_vm` and `remove_vm` need `sudo "$(comma
   data instead of printing.
 - **Hooks** in Claude Code settings:
   - PreToolUse on `mcp__teg__remove_.*`: ask before deleting.
-  - PostToolUse on create/remove: audit log, and a reminder to register VMs in NetBox.
+  - PostToolUse on create/remove: audit log.
 - **Skill** (`SKILL.md`) with lab-building conventions: device types, getting the IP with
   `virsh domifaddr`, p2p network usage.
 - Later, package all three as a **Claude Code plugin** for sharing.
@@ -76,9 +76,6 @@ Until the storage-pool refactor, `create_vm` and `remove_vm` need `sudo "$(comma
 6. ~~Hooks, skill, plugin~~ (`plugin/`, marketplace in `.claude-plugin/marketplace.json`):
    PreToolUse `ask` on `mcp__plugin_teg_teg__remove_*`, PostToolUse audit log, skill `teg-lab`.
 
-Left for later: the NetBox reminder from the original idea is specific to one setup, so it is not
-in the public plugin; add it as a personal PostToolUse hook on `mcp__plugin_teg_teg__create_vm`.
-
 ## Tools
 
 | Tool | Kind | Notes |
@@ -91,7 +88,7 @@ in the public plugin; add it as a personal PostToolUse hook on `mcp__plugin_teg_
 | `start_vm` / `stop_vm` | write | `stop_vm` requires names (no "stop all") |
 | `create_lab_network` | write | `count` parameter |
 | `attach_network` / `detach_network` | write | split from `update_networks`, which replaces the whole list |
-| `remove_vm` | destructive | ask-hook; consider limiting to teg-created VMs (domain `<metadata>` tag) |
+| `remove_vm` | destructive | ask-hook; over MCP only teg-created VMs (domain `<metadata>` tag) |
 | `remove_lab_network` | destructive | refuse if VMs are still attached |
 
 Use MCP tool annotations (`readOnlyHint`, `destructiveHint`). Errors should be useful, for example
@@ -102,7 +99,7 @@ Use MCP tool annotations (`readOnlyHint`, `destructiveHint`). Errors should be u
 - Access to `qemu:///system` is root-equivalent. Never add raw XML, custom disk paths or
   free-form ISO path parameters.
 - Treat guest-reported data (DHCP hostnames etc.) as untrusted; it is a prompt-injection channel.
-- Check free RAM and the running VM count before `create_vm` (a vMX takes 16 GB).
+- `create_vm` refuses when the host's free memory is below the VM's size (a vMX takes 16 GB).
 - Hooks are guardrails, not a boundary: Bash, `virsh` and the editable install can get around them.
   Real isolation means running Claude Code in a sandbox VM (nested virtualization works on this host:
   `kvm_intel` nested=Y, and `install_vm` already uses `host-passthrough`).
