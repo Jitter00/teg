@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 import argparse
+import fnmatch
 import json
 import sys
 from importlib.metadata import version
@@ -9,6 +10,8 @@ import argcomplete
 from teg import network, vm
 from teg.errors import TegError
 from teg.validation import argparse_type, validate_network_name, validate_vm_name
+
+VM_NAMES_HELP = "VM names or glob patterns (quote them: 'vsrx*')"
 
 
 def _vm_names_completer(vm_names_func):
@@ -49,13 +52,19 @@ def build_parser():
     p.add_argument("--user-data", help="Override the cloud-init user-data template (cloud-init types only)")
 
     p = sub.add_parser("start_vm", help="Start one or more VMs")
-    p.add_argument("vm_names", nargs="+").completer = _vm_names_completer(vm.list_stopped_vm_names)
+    p.add_argument("vm_names", nargs="+", help=VM_NAMES_HELP).completer = _vm_names_completer(
+        vm.list_stopped_vm_names
+    )
 
     p = sub.add_parser("stop_vm", help="Stop VMs (graceful, forced after 60s); all running VMs if none given")
-    p.add_argument("vm_names", nargs="*").completer = _vm_names_completer(vm.list_active_vm_names)
+    p.add_argument("vm_names", nargs="*", help=VM_NAMES_HELP).completer = _vm_names_completer(
+        vm.list_active_vm_names
+    )
 
     p = sub.add_parser("remove_vm", help="Stop and undefine VMs and delete their disk and seed volumes")
-    p.add_argument("vm_names", nargs="+").completer = _vm_names_completer(vm.list_vm_names)
+    p.add_argument("vm_names", nargs="+", help=VM_NAMES_HELP).completer = _vm_names_completer(
+        vm.list_vm_names
+    )
     p.add_argument("-y", "--yes", action="store_true", help="Do not ask for confirmation")
 
     p = sub.add_parser("list_networks", help="List the networks attached to a VM")
@@ -82,6 +91,33 @@ def build_parser():
     sub.add_parser("list_lab_networks", help="List the default and p2p networks with their VMs")
     sub.add_parser("mcp", help="Run the teg MCP server on stdio (for Claude Code and other MCP clients)")
     return parser
+
+
+def _expand_vm_names(args, existing):
+    """
+    Replace glob patterns (*, ?, [...]) with the existing VM names they match, keeping order and
+    dropping duplicates. Plain names pass through untouched. Returns (names, unmatched patterns).
+    """
+    names, unmatched = [], []
+    for arg in args:
+        if any(ch in arg for ch in "*?["):
+            matches = sorted(n for n in existing if fnmatch.fnmatchcase(n, arg))
+            if not matches:
+                unmatched.append(arg)
+        else:
+            matches = [arg]
+        names += [name for name in matches if name not in names]
+    return names, unmatched
+
+
+def _resolve_vm_names(args):
+    """Expand patterns against the host's VMs, reporting those that match nothing: (names, all_matched)."""
+    if not any(ch in arg for arg in args for ch in "*?["):
+        return list(dict.fromkeys(args)), True
+    names, unmatched = _expand_vm_names(args, vm.list_vm_names())
+    for pattern in unmatched:
+        print(f"{pattern}: no VM matches this pattern", file=sys.stderr)
+    return names, not unmatched
 
 
 def _confirm_remove(names):
@@ -182,18 +218,27 @@ def run(args):
         return info, created, True
 
     if c == "start_vm":
-        results, ok = _each(args.vm_names, vm.start_vm)
-        return results, lambda: _print_results(results), ok
+        names, matched = _resolve_vm_names(args.vm_names)
+        results, ok = _each(names, vm.start_vm)
+        return results, lambda: _print_results(results), ok and matched
 
     if c == "stop_vm":
-        names = args.vm_names or vm.list_active_vm_names()
+        if args.vm_names:
+            names, matched = _resolve_vm_names(args.vm_names)
+        else:
+            names, matched = vm.list_active_vm_names(), True
         results, ok = _each(names, vm.stop_vm)
-        return results, lambda: _print_results(results, "No running VMs"), ok
+        empty = "No running VMs" if matched else "nothing to do"
+        return results, lambda: _print_results(results, empty), ok and matched
 
     if c == "remove_vm":
-        if not args.yes and not _confirm_remove(args.vm_names):
+        names, matched = _resolve_vm_names(args.vm_names)
+        if not names:
+            return [], lambda: print("Nothing to remove"), False
+        if not args.yes and not _confirm_remove(names):
             return None, lambda: print("Aborted"), False
-        results, ok = _each(args.vm_names, vm.remove_vm)
+        results, ok = _each(names, vm.remove_vm)
+        ok = ok and matched
 
         def removed():
             for r in results:
