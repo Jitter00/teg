@@ -55,6 +55,25 @@ Then ask, for example: *"Build two vSRX connected by one link, plus an Ubuntu ho
 
 Other MCP clients can run the server directly with the command `teg mcp` (stdio).
 
+## Security
+
+- **Access to libvirt is root-equivalent.** With `qemu:///system`, being in the `libvirt` group
+  lets you (and anything running as you, including `teg mcp`) define VMs that mount any host
+  file or device. Only add users you'd trust with root, and run teg on a lab host, not on a
+  machine holding data you care about.
+- **The MCP server is narrower than the CLI, not a sandbox.** It has no file-path parameters,
+  only attaches VMs to `default` and `p2p_<n>` networks, and `remove_vm` refuses VMs without
+  teg's metadata. `start_vm`, `stop_vm`, `attach_network` and `detach_network` work on any VM
+  on the host. teg's metadata guards against mistakes, not against someone with libvirt
+  access, who can add it to any VM.
+- **Ubuntu VMs give your user passwordless sudo.** The cloud-init template locks the password,
+  disables SSH password login and adds only your public key. Use `--user-data` for anything
+  stricter.
+- **Guest output is untrusted.** Addresses and other values that come from guests are reported
+  as data; the MCP server tells clients not to treat them as instructions.
+
+To report a vulnerability, see [SECURITY.md](SECURITY.md).
+
 ## Base images
 
 VMs are thin qcow2 overlays on base images kept in a libvirt storage pool (by default the pool
