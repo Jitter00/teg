@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.0](https://github.com/Jitter00/teg/compare/v0.3.0...v0.4.0) (2026-11-28)
+
+
+### Features
+
+* reuse unused p2p networks for lab links ([#13](https://github.com/Jitter00/teg/issues/13)) ([d235dfc](https://github.com/Jitter00/teg/commit/d235dfcbf6f9af23a423bc2ac492a74f3b29acff))
+
 ## [0.3.0](https://github.com/Jitter00/teg/compare/v0.2.0...v0.3.0) (2026-11-28)
 
 
