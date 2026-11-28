@@ -49,6 +49,12 @@ def test_build_a_link_and_tear_it_down(lab):
         async with Client(server) as client:
             nets = await _call(client, "create_lab_network", count=1)
             assert nets.structured_content["result"][0]["name"] == "p2p_1"
+            again = await _call(client, "create_lab_network", count=1)  # p2p_1 is still unused
+            assert again.structured_content["result"][0] == {
+                "name": "p2p_1",
+                "bridge": "virbr1",
+                "reused": True,
+            }
             for name in ("srx1", "srx2"):
                 created = await _call(client, "create_vm", name=name, device_type="srx", networks=["p2p_1"])
                 assert not created.is_error, created.content

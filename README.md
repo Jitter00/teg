@@ -127,7 +127,7 @@ Every VM's first interface is on libvirt's `default` network (NAT, DHCP, managem
 VMs are isolated point-to-point networks, `p2p_1`, `p2p_2`, ...:
 
 ```bash
-teg create_p2p_network --count 2
+teg create_p2p_network --count 2           # --reuse: hand out unused p2p networks first
 teg create_vm srx1 --device-type srx --networks p2p_1 p2p_2
 teg create_vm srx2 --device-type srx --networks p2p_1
 teg list_lab_networks                       # which VMs are on which network
@@ -183,7 +183,7 @@ teg list_networks <name>
 teg update_networks <name> [--networks NET ...]
 teg attach_network <name> <network> [--restart]
 teg detach_network <name> <network> [--restart]
-teg create_p2p_network [--count N]
+teg create_p2p_network [--count N] [--reuse]
 teg remove_p2p_network <network> [network ...]
 teg [--json] list_lab_networks
 teg mcp                   # MCP server on stdio

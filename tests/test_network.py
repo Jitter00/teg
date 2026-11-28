@@ -21,6 +21,18 @@ def test_names_reuse_gaps(lab):
     assert network.create_p2p_networks(1)[0]["name"] == "p2p_2"
 
 
+def test_reuse_hands_out_unused_networks_first(lab):
+    network.create_p2p_networks(3)
+    vm.create_vm("srx1", "srx", ["p2p_1"])
+    conn_net = lab.networkLookupByName("p2p_3")
+    conn_net.destroy()  # an inactive free network is started again
+    got = network.create_p2p_networks(3, reuse=True)
+    assert [(n["name"], n["reused"]) for n in got] == [("p2p_2", True), ("p2p_3", True), ("p2p_4", False)]
+    assert all(n["active"] for n in network.list_lab_networks())
+    # Without reuse, always new ones.
+    assert network.create_p2p_networks(1)[0] == {"name": "p2p_5", "bridge": "virbr5", "reused": False}
+
+
 def test_count_is_bounded(lab):
     with pytest.raises(TegError):
         network.create_p2p_networks(0)
