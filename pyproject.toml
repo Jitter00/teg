@@ -8,7 +8,7 @@ license-files = ["LICENSE"]
 requires-python = ">=3.10"
 dependencies = [
     "argcomplete>=3.0",
-    "libvirt-python>=10.0",
+    "libvirt-python>=12.10.0",
     "lxml>=6.2.1",
     "mcp>=2.3,<3",
     "tomli>=2.0 ; python_full_version < '3.11'",
